@@ -12,6 +12,18 @@ from PIL import Image
 from tqdm import tqdm
 
 
+def str2bool(value):
+    if isinstance(value, bool):
+        return value
+
+    value = str(value).strip().lower()
+    if value in {"true", "1", "yes", "y", "t"}:
+        return True
+    if value in {"false", "0", "no", "n", "f"}:
+        return False
+    raise argparse.ArgumentTypeError(f"Invalid boolean value: {value}")
+
+
 def str_to_answer_list(answers):
     """Parse answers using ast.literal_eval when possible."""
     try:
@@ -139,7 +151,17 @@ def download_pretrained_model(pretrained_dir, model_repo, model_local_dir):
     )
 
 
-def write_train_script(train_script_path, internvl_source, model_path, meta_path, output_dir):
+def write_train_script(
+    train_script_path,
+    internvl_source,
+    model_path,
+    meta_path,
+    output_dir,
+    moe_aux_loss_coef,
+    moe_router_z_loss_coef,
+    moe_use_load_balancing_loss,
+    moe_use_router_z_loss,
+):
     script_text = f"""#!/bin/bash
 set -e
 
@@ -168,7 +190,10 @@ torchrun --nproc_per_node=1 --master_port=12345 \\
     --moe_top_k 2 \\
     --moe_activation gelu \\
     --moe_dropout 0.05 \\
-    --moe_aux_loss_coef 0.01 \\
+    --moe_aux_loss_coef {moe_aux_loss_coef} \
+    --moe_router_z_loss_coef {moe_router_z_loss_coef} \
+    --moe_use_load_balancing_loss {moe_use_load_balancing_loss} \
+    --moe_use_router_z_loss {moe_use_router_z_loss} \
     --use_moe_lora 0 \\
     --conv_style internlm2-chat \\
     --max_seq_length 2048 \\
@@ -255,6 +280,10 @@ def parse_args():
     parser.add_argument("--model-local-dir", default="Vintern-1B-v3_5")
     parser.add_argument("--train-script", default="/kaggle/working/train_qc_moe.sh")
     parser.add_argument("--output-dir", default="/kaggle/working/qc_moe_finetune")
+    parser.add_argument("--moe-aux-loss-coef", type=float, default=0.01)
+    parser.add_argument("--moe-router-z-loss-coef", type=float, default=0.001)
+    parser.add_argument("--moe-use-load-balancing-loss", type=str2bool, default=True)
+    parser.add_argument("--moe-use-router-z-loss", type=str2bool, default=True)
 
     parser.add_argument(
         "--skip-download", action="store_true", help="Skip Hugging Face model download"
@@ -303,6 +332,10 @@ def main():
         model_path=model_path,
         meta_path=args.metadata_path,
         output_dir=args.output_dir,
+        moe_aux_loss_coef=args.moe_aux_loss_coef,
+        moe_router_z_loss_coef=args.moe_router_z_loss_coef,
+        moe_use_load_balancing_loss=args.moe_use_load_balancing_loss,
+        moe_use_router_z_loss=args.moe_use_router_z_loss,
     )
 
     if not args.skip_train:
