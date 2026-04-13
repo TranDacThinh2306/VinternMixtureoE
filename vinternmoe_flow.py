@@ -168,6 +168,7 @@ torchrun --nproc_per_node=1 --master_port=12345 \\
     --moe_top_k 2 \\
     --moe_activation gelu \\
     --moe_dropout 0.05 \\
+    --moe_aux_loss_coef 0.01 \\
     --use_moe_lora 0 \\
     --conv_style internlm2-chat \\
     --max_seq_length 2048 \\
